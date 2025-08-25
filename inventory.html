@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Pedidos a Domicilio</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { 
+      padding: 20px; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .container-fluid {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+      backdrop-filter: blur(10px);
+    }
+    .nav-tabs .nav-link {
+      border-radius: 15px 15px 0 0;
+      font-weight: 600;
+      margin-right: 5px;
+      color: #6c757d;
+    }
+    .nav-tabs .nav-link.active {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: white !important;
+      border: none;
+    }
+    .low-stock { color: #dc3545; font-weight: bold; }
+    .ok-stock { color: #198754; font-weight: bold; }
+    .critical-stock { color: #fd7e14; font-weight: bold; animation: pulse 2s infinite; }
+    .status-pending { background-color: #fff3cd !important; color: #664d03; }
+    .status-preparing { background-color: #cce5ff !important; color: #0c4a6e; }
+    .status-delivering { background-color: #d1ecf1 !important; color: #0c5460; }
+    .status-delivered { background-color: #d4edda !important; color: #155724; }
+    .status-cancelled { background-color: #f8d7da !important; color: #721c24; }
+    h1 { 
+      margin-bottom: 30px; 
+      color: #2d3748;
+      text-align: center;
+      font-weight: 700;
+    }
+    .card {
+      border: none;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      border-radius: 15px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: white;
+      border-radius: 15px 15px 0 0 !important;
+      font-weight: 600;
+    }
+    .btn-custom {
+      border-radius: 10px;
+      font-weight: 500;
+      padding: 8px 16px;
+    }
+    .table th {
+      background: #f8f9fa;
+      font-weight: 600;
+      border: none;
+    }
+    .table td {
+      vertical-align: middle;
+      border: none;
+      border-bottom: 1px solid #e9ecef;
+    }
+    .product-preview {
+      max-width: 100px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 2px solid #e9ecef;
+    }
+    .product-preview-large {
+      max-width: 200px;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 3px solid #e9ecef;
+    }
+    .admin-section {
+      background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .suggestion-card {
+      background: linear-gradient(45deg, #e3f2fd, #f3e5f5);
+      border: 2px dashed #9c27b0;
+      border-radius: 12px;
+      padding: 15px;
+      margin: 10px 0;
+    }
+    .stock-badge {
+      padding: 4px 8px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+    }
+    .stats-card {
+      background: linear-gradient(45deg, #4f46e5, #7c3aed);
+      color: white;
+      border-radius: 15px;
+      padding: 15px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .stats-number {
+      font-size: 2rem;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container-fluid">
+    <h1><i class="bi bi-shop"></i> Sistema de Pedidos a Domicilio</h1>
+    
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-tabs" id="mainTab" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="orders-tab" data-bs-toggle="tab" data-bs-target="#orders" type="button">
+          <i class="bi bi-list-check"></i> Gestión de Pedidos
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="products-tab" data-bs-toggle="tab" data-bs-target="#products" type="button">
+          <i class="bi bi-box-seam"></i> Productos Disponibles
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="new-order-tab" data-bs-toggle="tab" data-bs-target="#new-order" type="button">
+          <i class="bi bi-plus-circle"></i> Nuevo Pedido
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="admin-tab" data-bs-toggle="tab" data-bs-target="#admin" type="button">
+          <i class="bi bi-gear"></i> Administración
+        </button>
+      </li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content" id="mainTabContent">
+      
+      <!-- GESTIÓN DE PEDIDOS -->
+      <div class="tab-pane fade show active" id="orders" role="tabpanel">
+        <div class="row mt-3">
+          <div class="col-md-3">
+            <div class="stats-card">
+              <i class="bi bi-cart fs-1"></i>
+              <div class="stats-number" id="total-orders">0</div>
+              <div>Pedidos Totales</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stats-card">
+              <i class="bi bi-clock fs-1"></i>
+              <div class="stats-number" id="pending-orders">0</div>
+              <div>Pendientes</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stats-card">
+              <i class="bi bi-truck fs-1"></i>
+              <div class="stats-number" id="delivering-orders">0</div>
+              <div>En Entrega</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="stats-card">
+              <i class="bi bi-currency-dollar fs-1"></i>
+              <div class="stats-number" id="total-revenue">$0</div>
+              <div>Ingresos Hoy</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-3">
+          <div class="card-header">
+            <h3 class="mb-0"><i class="bi bi-list-check"></i> Gestión de Pedidos</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Cliente</th>
+                    <th>Dirección</th>
+                    <th>Productos</th>
+                    <th>Total</th>
+                    <th>Estado</th>
+                    <th>Último Stock</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-body">
+                  <!-- Los pedidos se cargarán aquí -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCTOS DISPONIBLES -->
+      <div class="tab-pane fade" id="products" role="tabpanel">
+        <div class="card mt-3">
+          <div class="card-header">
+            <h3 class="mb-0"><i class="bi bi-box-seam"></i> Productos Disponibles</h3>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-hover">
+                <thead>
+                  <tr>
+                    <th>Foto</th>
+                    <th>ID</th>
+                    <th>Producto</th>
+                    <th>Precio</th>
+                    <th>Stock Actual</th>
+                    <th>Valor Total</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="products-body">
+                  <!-- Los productos se cargarán aquí -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Previsualización de Producto -->
+        <div class="card">
+          <div class="card-header">
+            <h4 class="mb-0"><i class="bi bi-eye"></i> Vista Previa del Producto</h4>
+          </div>
+          <div class="card-body text-center" id="product-preview">
+            <p class="text-muted">Selecciona un producto de la tabla para ver su vista previa</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- NUEVO PEDIDO -->
+      <div class="tab-pane fade" id="new-order" role="tabpanel">
+        <div class="card mt-3">
+          <div class="card-header">
+            <h3 class="mb-0"><i class="bi bi-plus-circle"></i> Nuevo Pedido</h3>
+          </div>
+          <div class="card-body">
+            <form id="order-form" class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Cliente</label>
+                <input type="text" id="customer-name" class="form-control" placeholder="Nombre del cliente" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Teléfono</label>
+                <input type="tel" id="customer-phone" class="form-control" placeholder="Teléfono" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Dirección de Entrega</label>
+                <textarea id="delivery-address" class="form-control" rows="2" placeholder="Dirección completa" required></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Producto</label>
+                <select id="product-select" class="form-select" required>
+                  <option value="">Seleccionar producto</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Cantidad</label>
+                <input type="number" id="product-quantity" class="form-control" min="1" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Total</label>
+                <input type="text" id="order-total" class="form-control" readonly>
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary btn-custom">
+                  <i class="bi bi-check-circle"></i> Crear Pedido
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMINISTRACIÓN -->
+      <div class="tab-pane fade" id="admin" role="tabpanel">
+        <div class="mt-3">
+          
+          <!-- Sub-tabs para Administración -->
+          <ul class="nav nav-pills mb-3" id="adminTab" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="add-product-tab" data-bs-toggle="pill" data-bs-target="#add-product">
+                <i class="bi bi-bag-plus"></i> Agregar Producto
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="edit-product-tab" data-bs-toggle="pill" data-bs-target="#edit-product">
+                <i class="bi bi-pencil-square"></i> Editar Productos
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="users-tab" data-bs-toggle="pill" data-bs-target="#users">
+                <i class="bi bi-people"></i> Usuarios
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="recipes-tab" data-bs-toggle="pill" data-bs-target="#recipes">
+                <i class="bi bi-book"></i> Recetas
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="pricing-tab" data-bs-toggle="pill" data-bs-target="#pricing">
+                <i class="bi bi-calculator"></i> Precios
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="inventory-tab" data-bs-toggle="pill" data-bs-target="#inventory">
+                <i class="bi bi-boxes"></i> Inventarios
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="suggestions-tab" data-bs-toggle="pill" data-bs-target="#suggestions">
+                <i class="bi bi-lightbulb"></i> Sugerencias
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content" id="adminTabContent">
+            
+            <!-- AGREGAR PRODUCTO -->
+            <div class="tab-pane fade show active" id="add-product" role="tabpanel">
+              <div class="card">
+                <div class="card-header">
+                  <h4 class="mb-0"><i class="bi bi-bag-plus"></i> Agregar Nuevo Producto</h4>
+                </div>
+                <div class="card-body">
+                  <form id="product-form" class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label">Nombre del Producto</label>
+                      <input type="text" id="product-name" class="form-control" placeholder="Nombre del producto" required>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">Precio Unitario</label>
+                      <input type="number" id="product-price" class="form-control" placeholder="0.00" step="0.01" required>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">Stock Inicial</label>
+                      <input type="number" id="product-stock" class="form-control" placeholder="Cantidad" required>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label">Valor Total</label>
+                      <input type="text" id="product-total" class="form-control" readonly>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">URL de Imagen</label>
+                      <input type="url" id="product-image" class="form-control" placeholder="https://ejemplo.com/imagen.jpg">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">Categoría</label>
+                      <input type="text" id="product-category" class="form-control" placeholder="Ej: Bebidas">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label">Descripción</label>
+                      <textarea id="product-description" class="form-control" rows="3"></textarea>
+                    </div>
+                    <div class="col-12 text-end mt-2">
+                      <button type="submit" class="btn btn-success btn-custom">
+                        <i class="bi bi-plus"></i> Agregar Producto
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <!-- EDITAR PRODUCTOS -->
+            <div class="tab-pane fade" id="edit-product" role="tabpanel">
+              <div class="card">
+                <div class="card-header">
+                  <h4 class="mb-0"><i class="bi bi-pencil-square"></i> Editar Productos Registrados</h4>
+                </div>
+                <div class="card-body">
+                  <div class="table-responsive">
+                    <table class="table table-hover">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>Nombre</th>
+                          <th>Precio</th>
+                          <th>Stock</th>
+                          <th>Valor Total</th>
+                          <th>Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody id="edit-products-body">
+                        <!-- Los productos para edición se cargarán aquí -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- USUARIOS -->
+            <div class="tab-pane fade" id="users" role="tabpanel">
+              <div class="admin-section">
+                <h4><i class="bi bi-people"></i> Gestión de Usuarios</h4>
+                <div class="row">
+                  <div class="col-md-6">
+                    <h5>Usuarios Activos</h5>
+                    <div class="list-group" id="users-list">
+                      <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                          <strong>Admin Principal</strong><br>
+                          <small class="text-muted">admin@sistema.com</small>
+                        </div>
+                        <span class="badge bg-success">Administrador</span>
+                      </div>
+                      <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                          <strong>Operador 1</strong><br>
+                          <small class="text-muted">operador1@sistema.com</small>
+                        </div>
+                        <span class="badge bg-primary">Operador</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <h5>Agregar Usuario</h5>
+                    <form id="user-form">
+                      <div class="mb-3">
+                        <input type="text" class="form-control" placeholder="Nombre completo" required>
+                      </div>
+                      <div class="mb-3">
+                        <input type="email" class="form-control" placeholder="Email" required>
+                      </div>
+                      <div class="mb-3">
+                        <select class="form-select">
+                          <option value="">Rol de usuario</option>
+                          <option value="admin">Administrador</option>
+                          <option value="operator">Operador</option>
+                          <option value="viewer">Solo lectura</option>
+                        </select>
+                      </div>
+                      <button type="submit" class="btn btn-primary">Agregar Usuario</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RECETAS -->
+            <div class="tab-pane fade" id="recipes" role="tabpanel">
+              <div class="admin-section">
+                <h4><i class="bi bi-book"></i> Recetas de Productos</h4>
+                <div class="row">
+                  <div class="col-md-8">
+                    <div class="table-responsive">
+                      <table class="table table-striped">
+                        <thead>
+                          <tr>
+                            <th>Producto</th>
+                            <th>Ingredientes</th>
+                            <th>Tiempo Prep.</th>
+                            <th>Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody id="recipes-table">
+                          <tr>
+                            <td><strong>Pizza Margherita</strong></td>
+                            <td>Masa, salsa tomate, queso, albahaca</td>
+                            <td>25 min</td>
+                            <td>
+                              <button class="btn btn-sm btn-outline-primary">Editar</button>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td><strong>Hamburguesa Clásica</strong></td>
+                            <td>Carne, pan, lechuga, tomate, queso</td>
+                            <td>15 min</td>
+                            <td>
+                              <button class="btn btn-sm btn-outline-primary">Editar</button>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <h5>Nueva Receta</h5>
+                    <form>
+                      <div class="mb-3">
+                        <select class="form-select">
+                          <option>Seleccionar producto</option>
+                          <option>Pizza Margherita</option>
+                          <option>Hamburguesa Clásica</option>
+                        </select>
+                      </div>
+                      <div class="mb-3">
+                        <textarea class="form-control" rows="4" placeholder="Ingredientes y cantidades"></textarea>
+                      </div>
+                      <div class="mb-3">
+                        <input type="text" class="form-control" placeholder="Tiempo de preparación">
+                      </div>
+                      <button type="submit" class="btn btn-success">Guardar Receta</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PRECIOS E IMPUESTOS -->
+            <div class="tab-pane fade" id="pricing" role="tabpanel">
+              <div class="admin-section">
+                <h4><i class="bi bi-calculator"></i> Configuración de Precios e Impuestos</h4>
+                <div class="row">
+                  <div class="col-md-6">
+                    <h5>Impuestos</h5>
+                    <form>
+                      <div class="mb-3">
+                        <label class="form-label">IVA (%)</label>
+                        <input type="number" class="form-control" value="12" step="0.01">
+                      </div>
+                      <div class="mb-3">
+                        <label class="form-label">Propina Sugerida (%)</label>
+                        <input type="number" class="form-control" value="10" step="0.01">
+                      </div>
+                      <div class="mb-3">
+                        <label class="form-label">Costo de Envío</label>
+                        <input type="number" class="form-control" value="2.50" step="0.01">
+                      </div>
+                      <button type="submit" class="btn btn-primary">Actualizar</button>
+                    </form>
+                  </div>
+                  <div class="col-md-6">
+                    <h5>Descuentos Activos</h5>
+                    <div class="list-group">
+                      <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                          <h6 class="mb-1">Descuento por Volumen</h6>
+                          <small>Activo</small>
+                        </div>
+                        <p class="mb-1">15% desc. en pedidos > $50</p>
+                      </div>
+                      <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                          <h6 class="mb-1">Cliente Fécuente</h6>
+                          <small>Activo</small>
+                        </div>
+                        <p class="mb-1">10% desc. después de 5 pedidos</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- INVENTARIOS -->
+            <div class="tab-pane fade" id="inventory" role="tabpanel">
+              <div class="admin-section">
+                <h4><i class="bi bi-boxes"></i> Ajustes de Inventario</h4>
+                <div class="row">
+                  <div class="col-md-8">
+                    <h5>Movimientos Recientes</h5>
+                    <div class="table-responsive">
+                      <table class="table table-sm">
+                        <thead>
+                          <tr>
+                            <th>Fecha</th>
+                            <th>Producto</th>
+                            <th>Tipo</th>
+                            <th>Cantidad</th>
+                            <th>Stock Resultante</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>2025-08-24 14:30</td>
+                            <td>Pizza Margherita</td>
+                            <td><span class="badge bg-danger">Venta</span></td>
+                            <td>-2</td>
+                            <td>13</td>
+                          </tr>
+                          <tr>
+                            <td>2025-08-24 12:15</td>
+                            <td>Gaseosa 500ml</td>
+                            <td><span class="badge bg-success">Restock</span></td>
+                            <td>+50</td>
+                            <td>53</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <h5>Ajuste Manual</h5>
+                    <form>
+                      <div class="mb-3">
+                        <select class="form-select">
+                          <option>Seleccionar producto</option>
+                          <option>Pizza Margherita</option>
+                          <option>Hamburguesa Clásica</option>
+                        </select>
+                      </div>
+                      <div class="mb-3">
+                        <select class="form-select">
+                          <option>Tipo de ajuste</option>
+                          <option value="add">Agregar stock</option>
+                          <option value="remove">Reducir stock</option>
+                          <option value="set">Establecer cantidad</option>
+                        </select>
+                      </div>
+                      <div class="mb-3">
+                        <input type="number" class="form-control" placeholder="Cantidad">
+                      </div>
+                      <div class="mb-3">
+                        <textarea class="form-control" rows="2" placeholder="Motivo del ajuste"></textarea>
+                      </div>
+                      <button type="submit" class="btn btn-warning">Aplicar Ajuste</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUGERENCIAS -->
+            <div class="tab-pane fade" id="suggestions" role="tabpanel">
+              <div class="admin-section">
+                <h4><i class="bi bi-lightbulb"></i> Sugerencias del Sistema</h4>
+                
+                <div class="suggestion-card">
+                  <h5><i class="bi bi-exclamation-triangle text-warning"></i> Alertas de Stock</h5>
+                  <ul>
+                    <li><strong>Gaseosa 500ml:</strong> Stock crítico (3 unidades restantes)</li>
+                    <li><strong>Pollo Broaster:</strong> Stock bajo (8 unidades restantes)</li>
+                  </ul>
+                  <button class="btn btn-warning btn-sm">Generar Orden de Compra</button>
+                </div>
+
+                <div class="suggestion-card">
+                  <h5><i class="bi bi-graph-up text-success"></i> Análisis de Ventas</h5>
+                  <ul>
+                    <li>Pizza Margherita es el producto más vendido (40% de pedidos)</li>
+                    <li>Horario pico: 18:00 - 21:00</li>
+                    <li>Zona con más pedidos: Norte de Quito</li>
+                  </ul>
+                  <button class="btn btn-info btn-sm">Ver Reporte Completo</button>
+                </div>
+
+                <div class="suggestion-card">
+                  <h5><i class="bi bi-star text-primary"></i> Optimizaciones Recomendadas</h5>
+                  <ul>
+                    <li><strong>Combo Sugerido:</strong> Pizza + Gaseosa (aumento potencial del 25% en ventas)</li>
+                    <li><strong>Horario Extendido:</strong> Considerar delivery hasta las 23:00</li>
+                    <li><strong>Promoción Semanal:</strong> Descuentos en días de baja demanda (Lunes-Martes)</li>
+                  </ul>
+                  <button class="btn btn-success btn-sm">Implementar Sugerencias</button>
+                </div>
+
+                <div class="suggestion-card">
+                  <h5><i class="bi bi-people text-info"></i> Gestión de Personal</h5>
+                  <ul>
+                    <li>Se necesitan 2 repartidores adicionales en horario pico</li>
+                    <li>Tiempo promedio de entrega: 35 minutos (objetivo: 30 min)</li>
+                    <li>Satisfacción del cliente: 4.2/5 estrellas</li>
+                  </ul>
+                  <button class="btn btn-primary btn-sm">Planificar Horarios</button>
+                </div>
+
+                <div class="suggestion-card">
+                  <h5><i class="bi bi-shield-check text-secondary"></i> Mantenimiento del Sistema</h5>
+                  <ul>
+                    <li>Realizar backup de base de datos (último: hace 3 días)</li>
+                    <li>Actualizar precios según inflación (última actualización: hace 1 mes)</li>
+                    <li>Revisar políticas de devolución y garantías</li>
+                  </ul>
+                  <button class="btn btn-secondary btn-sm">Programar Mantenimiento</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS -->
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // URLs de la API de Django - CONECTA CON TU BACKEND
+    const API_BASE = '/api/inventory/api/';
+    const API_URLS = {
+        products: `${API_BASE}products/`,
+        orders: `${API_BASE}orders/`,
+        rawMaterials: `${API_BASE}raw-materials/`,
+        recipes: `${API_BASE}recipes/`
+    };
+
+    // Datos globales (se cargan desde la API)
+    let products = [];
+    let orders = [];
+
+    // Cargar datos al iniciar
+    document.addEventListener('DOMContentLoaded', function() {
+        loadProducts();
+        loadOrders();
+        setupEventListeners();
+    });
+
+    // Función para hacer requests a la API
+    async function apiRequest(url, options = {}) {
+        try {
+            const config = {
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...options.headers
+                },
+                ...options
+            };
+
+            // Agregar body si es necesario
+            if (options.body && typeof options.body !== 'string') {
+                config.body = JSON.stringify(options.body);
+            }
+
+            const response = await fetch(url, config);
+            
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.detail || `Error HTTP: ${response.status}`);
+            }
+            
+            // Para respuestas vacías (como en DELETE)
+            if (response.status === 204) {
+                return null;
+            }
+            
+            return await response.json();
+        } catch (error) {
+            console.error('Error en API request:', error);
+            alert(`Error al conectar con el servidor: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Cargar productos desde la API
+    async function loadProducts() {
+        try {
+            products = await apiRequest(API_URLS.products);
+            renderProducts(products);
+            populateProductSelect(products);
+        } catch (error) {
+            console.error('Error cargando productos:', error);
+            // Mostrar mensaje de error en la interfaz
+            document.getElementById('products-body').innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-danger">
+                        Error al cargar productos. Verifica que la API esté funcionando.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    // Cargar pedidos desde la API
+    async function loadOrders() {
+        try {
+            orders = await apiRequest(API_URLS.orders);
+            renderOrders(orders);
+            updateStats(orders);
+        } catch (error) {
+            console.error('Error cargando pedidos:', error);
+        }
+    }
+
+    // Renderizar productos en la tabla
+    function renderProducts(products) {
+        const productsBody = document.getElementById('products-body');
+        const editProductsBody = document.getElementById('edit-products-body');
+        
+        productsBody.innerHTML = '';
+        editProductsBody.innerHTML = '';
+        
+        if (products.length === 0) {
+            productsBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-muted">
+                        No hay productos registrados.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        products.forEach(product => {
+            // Determinar estado de stock
+            let stockStatus = '';
+            if (product.stock <= 3) {
+                stockStatus = '<span class="critical-stock">Crítico</span>';
+            } else if (product.stock <= 10) {
+                stockStatus = '<span class="low-stock">Bajo</span>';
+            } else {
+                stockStatus = '<span class="ok-stock">OK</span>';
+            }
+            
+            // Calcular valor total
+            const totalValue = (product.unit_price * product.stock).toFixed(2);
+            
+            // Fila para la tabla de productos
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><img src="${product.image || 'https://via.placeholder.com/100x80?text=Sin+imagen'}" class="product-preview" alt="${product.name}"></td>
+                <td>${product.id}</td>
+                <td>${product.name}<br><small class="text-muted">${product.category || 'Sin categoría'}</small></td>
+                <td>$${product.unit_price}</td>
+                <td>${product.stock}</td>
+                <td>$${totalValue}</td>
+                <td>${stockStatus}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-info" onclick="showProductPreview(${product.id})">
+                        <i class="bi bi-eye"></i> Ver
+                    </button>
+                    <button class="btn btn-sm btn-outline-warning" onclick="editProduct(${product.id})">
+                        <i class="bi bi-pencil"></i> Editar
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${product.id})">
+                        <i class="bi bi-trash"></i> Eliminar
+                    </button>
+                </td>
+            `;
+            productsBody.appendChild(row);
+            
+            // Fila para la tabla de edición
+            const editRow = document.createElement('tr');
+            editRow.innerHTML = `
+                <td>${product.id}</td>
+                <td>${product.name}</td>
+                <td>$${product.unit_price}</td>
+                <td>${product.stock}</td>
+                <td>$${totalValue}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-warning" onclick="editProduct(${product.id})">
+                        <i class="bi bi-pencil"></i> Editar
+                    </button>
+                </td>
+            `;
+            editProductsBody.appendChild(editRow);
+        });
+    }
+
+    // Renderizar pedidos en la tabla
+    function renderOrders(orders) {
+        const ordersBody = document.getElementById('orders-body');
+        ordersBody.innerHTML = '';
+        
+        if (orders.length === 0) {
+            ordersBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-muted">
+                        No hay pedidos registrados.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        orders.forEach(order => {
+            // Determinar clase de estado
+            let statusClass = '';
+            let statusText = '';
+            
+            switch(order.status) {
+                case 'pending':
+                    statusClass = 'status-pending';
+                    statusText = 'Pendiente';
+                    break;
+                case 'preparing':
+                    statusClass = 'status-preparing';
+                    statusText = 'En preparación';
+                    break;
+                case 'delivering':
+                    statusClass = 'status-delivering';
+                    statusText = 'En entrega';
+                    break;
+                case 'delivered':
+                    statusClass = 'status-delivered';
+                    statusText = 'Entregado';
+                    break;
+                case 'cancelled':
+                    statusClass = 'status-cancelled';
+                    statusText = 'Cancelado';
+                    break;
+                default:
+                    statusClass = '';
+                    statusText = order.status;
+            }
+            
+            row.innerHTML = `
+                <td>${order.id}</td>
+                <td>${order.customer_name}<br><small class="text-muted">${order.phone}</small></td>
+                <td>${order.address}</td>
+                <td>${order.items ? order.items.map(item => `${item.quantity}x ${item.product_name}`).join('<br>') : 'Sin items'}</td>
+                <td>$${order.total.toFixed(2)}</td>
+                <td><span class="stock-badge ${statusClass}">${statusText}</span></td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="changeOrderStatus(${order.id}, 'preparing')">
+                        <i class="bi bi-play-circle"></i> Preparar
+                    </button>
+                    <button class="btn btn-sm btn-outline-success" onclick="changeOrderStatus(${order.id}, 'delivering')">
+                        <i class="bi bi-truck"></i> Enviar
+                    </button>
+                    <button class="btn btn-sm btn-outline-info" onclick="changeOrderStatus(${order.id}, 'delivered')">
+                        <i class="bi bi-check-circle"></i> Entregado
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="changeOrderStatus(${order.id}, 'cancelled')">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </button>
+                </td>
+            `;
+            ordersBody.appendChild(row);
+        });
+    }
+
+    // Configurar event listeners
+    function setupEventListeners() {
+        // Cálculo automático del valor total al agregar producto
+        const priceInput = document.getElementById('product-price');
+        const stockInput = document.getElementById('product-stock');
+        const totalInput = document.getElementById('product-total');
+
+        function updateTotal() {
+            const price = parseFloat(priceInput.value) || 0;
+            const stock = parseInt(stockInput.value) || 0;
+            totalInput.value = (price * stock).toFixed(2);
+        }
+
+        priceInput.addEventListener('input', updateTotal);
+        stockInput.addEventListener('input', updateTotal);
+
+        // Cálculo automático del total del pedido
+        const productSelect = document.getElementById('product-select');
+        const quantityInput = document.getElementById('product-quantity');
+        const orderTotalInput = document.getElementById('order-total');
+
+        function updateOrderTotal() {
+            const productId = productSelect.value;
+            const quantity = parseInt(quantityInput.value) || 0;
+            
+            if (productId) {
+                const product = products.find(p => p.id == productId);
+                if (product) {
+                    orderTotalInput.value = (product.unit_price * quantity).toFixed(2);
+                }
+            } else {
+                orderTotalInput.value = '0.00';
+            }
+        }
+
+        productSelect.addEventListener('change', updateOrderTotal);
+        quantityInput.addEventListener('input', updateOrderTotal);
+
+        // Formulario de nuevo producto
+        document.getElementById('product-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            addNewProduct();
+        });
+
+        // Formulario de nuevo pedido
+        document.getElementById('order-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            createNewOrder();
+        });
+    }
+
+    // Actualizar estadísticas
+    function updateStats(orders) {
+        const totalOrders = orders.length;
+        const pendingOrders = orders.filter(o => o.status === 'pending').length;
+        const deliveringOrders = orders.filter(o => o.status === 'delivering').length;
+        const totalRevenue = orders.reduce((sum, order) => sum + (order.total || 0), 0);
+        
+        document.getElementById('total-orders').textContent = totalOrders;
+        document.getElementById('pending-orders').textContent = pendingOrders;
+        document.getElementById('delivering-orders').textContent = deliveringOrders;
+        document.getElementById('total-revenue').textContent = '$' + totalRevenue.toFixed(2);
+    }
+
+    // Poblar selector de productos
+    function populateProductSelect(products) {
+        const productSelect = document.getElementById('product-select');
+        productSelect.innerHTML = '<option value="">Seleccionar producto</option>';
+        
+        products.forEach(product => {
+            const option = document.createElement('option');
+            option.value = product.id;
+            option.textContent = `${product.name} - $${product.unit_price} (Stock: ${product.stock})`;
+            productSelect.appendChild(option);
+        });
+    }
+
+    // Mostrar vista previa del producto
+    function showProductPreview(productId) {
+        const product = products.find(p => p.id === productId);
+        const previewDiv = document.getElementById('product-preview');
+        
+        if (product) {
+            previewDiv.innerHTML = `
+                <img src="${product.image || 'https://via.placeholder.com/200x150?text=Sin+imagen'}" class="product-preview-large mb-3" alt="${product.name}">
+                <h4>${product.name}</h4>
+                <p class="text-muted">${product.category || 'Sin categoría'}</p>
+                <p>${product.description || 'Sin descripción'}</p>
+                <p><strong>Precio:</strong> $${product.unit_price}</p>
+                <p><strong>Stock disponible:</strong> ${product.stock} unidades</p>
+                <p><strong>Valor total en inventario:</strong> $${(product.unit_price * product.stock).toFixed(2)}</p>
+            `;
+        }
+    }
+
+    // Agregar nuevo producto via API
+    async function addNewProduct() {
+        const name = document.getElementById('product-name').value;
+        const price = parseFloat(document.getElementById('product-price').value);
+        const stock = parseInt(document.getElementById('product-stock').value);
+        const image = document.getElementById('product-image').value || '';
+        const category = document.getElementById('product-category').value || '';
+        const description = document.getElementById('product-description').value || '';
+
+        if (!name || !price || !stock) {
+            alert('Por favor completa los campos obligatorios: nombre, precio y stock');
+            return;
+        }
+
+        const productData = {
+            name: name,
+            unit_price: price,
+            stock: stock,
+            image: image,
+            category: category,
+            description: description
+        };
+
+        try {
+            const newProduct = await apiRequest(API_URLS.products, {
+                method: 'POST',
+                body: productData
+            });
+            
+            alert(`✅ Producto "${newProduct.name}" agregado correctamente a la base de datos`);
+            
+            // Resetear formulario
+            document.getElementById('product-form').reset();
+            document.getElementById('product-total').value = '0.00';
+            
+            // Recargar productos
+            await loadProducts();
+            
+        } catch (error) {
+            alert('❌ Error al agregar producto a la base de datos');
+        }
+    }
+
+    // Editar producto
+    async function editProduct(productId) {
+        const product = products.find(p => p.id === productId);
+        if (product) {
+            const newName = prompt('Nuevo nombre del producto:', product.name);
+            if (newName === null) return;
+            
+            const newPrice = parseFloat(prompt('Nuevo precio:', product.unit_price));
+            if (isNaN(newPrice)) return;
+            
+            const newStock = parseInt(prompt('Nuevo stock:', product.stock));
+            if (isNaN(newStock)) return;
+            
+            try {
+                const updatedProduct = await apiRequest(`${API_URLS.products}${productId}/`, {
+                    method: 'PUT',
+                    body: {
+                        ...product,
+                        name: newName,
+                        unit_price: newPrice,
+                        stock: newStock
+                    }
+                });
+                
+                alert('✅ Producto actualizado correctamente en la base de datos');
+                await loadProducts();
+                
+            } catch (error) {
+                alert('❌ Error al actualizar producto');
+            }
+        }
+    }
+
+    // Eliminar producto
+    async function deleteProduct(productId) {
+        if (confirm('¿Estás seguro de que deseas eliminar este producto de la base de datos?')) {
+            try {
+                await apiRequest(`${API_URLS.products}${productId}/`, {
+                    method: 'DELETE'
+                });
+                
+                alert('✅ Producto eliminado correctamente de la base de datos');
+                await loadProducts();
+                
+            } catch (error) {
+                alert('❌ Error al eliminar producto');
+            }
+        }
+    }
+
+    // Crear nuevo pedido via API
+    async function createNewOrder() {
+        const customerName = document.getElementById('customer-name').value;
+        const customerPhone = document.getElementById('customer-phone').value;
+        const deliveryAddress = document.getElementById('delivery-address').value;
+        const productId = document.getElementById('product-select').value;
+        const quantity = parseInt(document.getElementById('product-quantity').value);
+
+        if (!customerName || !customerPhone || !deliveryAddress || !productId || !quantity) {
+            alert('Por favor completa todos los campos del pedido');
+            return;
+        }
+
+        const product = products.find(p => p.id == productId);
+        
+        if (quantity > product.stock) {
+            alert(`❌ No hay suficiente stock. Solo quedan ${product.stock} unidades de ${product.name}`);
+            return;
+        }
+
+        const orderData = {
+            customer_name: customerName,
+            phone: customerPhone,
+            address: deliveryAddress,
+            status: 'pending',
+            total: product.unit_price * quantity,
+            items: [{
+                product: product.id,
+                quantity: quantity,
+                price: product.unit_price
+            }]
+        };
+
+        try {
+            const newOrder = await apiRequest(API_URLS.orders, {
+                method: 'POST',
+                body: orderData
+            });
+            
+            alert(`✅ Pedido #${newOrder.id} creado correctamente en la base de datos`);
+            
+            // Resetear formulario
+            document.getElementById('order-form').reset();
+            document.getElementById('order-total').value = '0.00';
+            
+            // Recargar pedidos y productos
+            await Promise.all([loadOrders(), loadProducts()]);
+            
+        } catch (error) {
+            alert('❌ Error al crear pedido en la base de datos');
+        }
+    }
+
+    // Cambiar estado de un pedido
+    async function changeOrderStatus(orderId, newStatus) {
+        try {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) {
+                alert('Pedido no encontrado');
+                return;
+            }
+            
+            const updatedOrder = await apiRequest(`${API_URLS.orders}${orderId}/`, {
+                method: 'PATCH',
+                body: {
+                    ...order,
+                    status: newStatus
+                }
+            });
+            
+            alert(`✅ Estado del pedido #${orderId} cambiado a ${newStatus}`);
+            await loadOrders();
+            
+        } catch (error) {
+            alert('❌ Error al cambiar estado del pedido');
+        }
+    }
+</script>
+</body>
+</html>
